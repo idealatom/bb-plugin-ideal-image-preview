@@ -11,10 +11,16 @@ export interface ChatImage {
   height?: number;
 }
 
+export interface ChatMessage {
+  id: string;
+  threadId: string;
+}
+
 /** Images to show together, and the element of ours to draw them in. */
 export interface ImageGroup {
   id: number;
   mount: HTMLElement;
+  message: ChatMessage;
   images: ChatImage[];
 }
 
@@ -47,15 +53,23 @@ const isImage = (element: Element): element is HTMLImageElement => element.tagNa
 export const file = (src: string) => src.replace(/[?&]v=[\w-]*$/, "");
 
 /** bb links local files as file:// URLs, which a page can't load; its server can read them. */
-export function linkedImageSrc(href: string, threadId: string | null): string | null {
+export function linkedImageSrc(href: string, threadId: string): string | null {
   const url = URL.canParse(href) ? new URL(href) : null;
   if (url === null || !IMAGE_FILE.test(url.pathname)) return null;
   if (url.protocol === "http:" || url.protocol === "https:") return url.href;
-  if (url.protocol !== "file:" || url.hostname !== "" || threadId === null) return null;
+  if (url.protocol !== "file:" || url.hostname !== "") return null;
   return `/api/v1/threads/${threadId}/host-files${url.pathname}`;
 }
 
-function toChatImage(element: HTMLElement, threadId: string | null): ChatImage | null {
+/** The path of an image that bb reads from a file, or null for one from the web. */
+export function localPath(src: string): string | null {
+  const encoded = /^\/api\/v1\/threads\/[^/]+\/host-files\/([^?]+)/.exec(src)?.[1];
+  if (encoded === undefined) return null;
+  const path = decodeURIComponent(encoded);
+  return /^[A-Za-z]:\//.test(path) ? path : `/${path}`;
+}
+
+function toChatImage(element: HTMLElement, threadId: string): ChatImage | null {
   if (isImage(element)) {
     const src = element.getAttribute("src");
     if (!src) return null;
@@ -68,7 +82,7 @@ function toChatImage(element: HTMLElement, threadId: string | null): ChatImage |
 }
 
 /** The images a block shows, except where moving one would lose its table cell or link. */
-function sourcesIn(block: Element, threadId: string | null, rejected: ReadonlySet<string>): Source[] {
+function sourcesIn(block: Element, threadId: string, rejected: ReadonlySet<string>): Source[] {
   const sources: Source[] = [];
   for (const element of block.querySelectorAll<HTMLElement>(`${MARKDOWN_IMAGE}, a[href]`)) {
     const pluginRoot = element.closest("[data-bb-plugin]");
@@ -92,11 +106,21 @@ function isBare(block: Element, sources: readonly Source[]): boolean {
   return true;
 }
 
+/** The message an element draws, which bb names in the timeline row around it. */
+function toChatMessage(element: Element): ChatMessage | null {
+  const id = element.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id") ?? "";
+  const threadId = /^thr_[A-Za-z0-9_-]+/.exec(id)?.[0];
+  return threadId === undefined ? null : { id, threadId };
+}
+
 /** One gallery per run of images: neighbours with no text between them share one. */
-function planMessage(message: Element, rejected: ReadonlySet<string>, hide: Set<HTMLElement>): PlannedGroup[] {
-  const rowId = message.closest("[data-timeline-row-id]")?.getAttribute("data-timeline-row-id") ?? "";
-  const threadId = /^thr_[A-Za-z0-9_-]+/.exec(rowId)?.[0] ?? null;
-  const blocks = [...message.children].filter((block) => !block.matches(MOUNT)) as HTMLElement[];
+function planMessage(
+  content: Element,
+  threadId: string,
+  rejected: ReadonlySet<string>,
+  hide: Set<HTMLElement>,
+): PlannedGroup[] {
+  const blocks = [...content.children].filter((block) => !block.matches(MOUNT)) as HTMLElement[];
   const perBlock = blocks.map((block) => sourcesIn(block, threadId, rejected));
   // A link to an image the message already shows, or already links to, adds nothing.
   const shown = new Set(perBlock.flat().filter((s) => isImage(s.element)).map((s) => file(s.image.src)));
@@ -156,12 +180,14 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     const nextHidden = new Set<HTMLElement>();
     const nextMounts: typeof mounts = new Map();
     const groups: ImageGroup[] = [];
-    for (const message of document.querySelectorAll(MESSAGE)) {
-      for (const { owner, place, sources } of planMessage(message, rejected, nextHidden)) {
+    for (const content of document.querySelectorAll(MESSAGE)) {
+      const message = toChatMessage(content);
+      if (message === null) continue;
+      for (const { owner, place, sources } of planMessage(content, message.threadId, rejected, nextHidden)) {
         const entry = mounts.get(owner) ?? createMount();
         nextMounts.set(owner, entry);
         place(entry.mount);
-        groups.push({ ...entry, images: sources.map((source) => source.image) });
+        groups.push({ ...entry, message, images: sources.map((source) => source.image) });
       }
     }
     for (const [owner, { mount }] of mounts) if (!nextMounts.has(owner)) mount.remove();

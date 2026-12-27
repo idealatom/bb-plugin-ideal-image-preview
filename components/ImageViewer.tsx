@@ -1,31 +1,29 @@
+import { experimental_useConversationOutline, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import {
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-} from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ImageMenu } from "@/components/ImageMenu";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useBrowserDimmingModal } from "@/hooks/useBrowserDimmingModal";
-import type { ChatImage } from "@/lib/chat-images";
+import type { ChatImage, ChatMessage } from "@/lib/chat-images";
 import { constrainPanZoomOffset, createPanZoomTransform, usePanZoom, type PanZoomView } from "@/lib/pan-zoom";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { cn } from "@/lib/utils";
 
 export interface ViewerImage extends ChatImage {
   key: string;
+  message: ChatMessage;
   /** Whether the strip leaves a gap before it, where another run of images begins. */
   startsGroup: boolean;
 }
 
 interface ImageViewerProps {
   images: readonly ViewerImage[];
-  index: number;
-  onIndexChange: (index: number) => void;
+  /** The image's index, plus the number of images for each time round. */
+  position: number;
+  /** Whether the last image leads to the first and back. */
+  loop: boolean;
+  onPositionChange: (position: number) => void;
   onError: (src: string) => void;
   onClose: () => void;
 }
@@ -38,25 +36,43 @@ const DRAG_SWITCH_PX = 50;
 
 const CONTROL = "size-11 shrink-0 rounded-full bg-black/45 text-white hover:bg-black/60 hover:text-white";
 
-export function ImageViewer({ images, index, onIndexChange, onError, onClose }: ImageViewerProps) {
+/** The size of an image that fits the stage. */
+const FIT = "max-h-full max-w-full shrink-0 object-contain";
+
+export const wrap = (position: number, count: number) => ((position % count) + count) % count;
+
+/** For a message of the thread, what closes the viewer and goes there; null until bb knows where it is. */
+function useShowInChat(threadId: string, onClose: () => void) {
+  const navigate = useBbNavigate();
+  const replies = experimental_useConversationOutline(threadId, "assistant").items;
+  const prompts = experimental_useConversationOutline(threadId, "user").items;
+  return ({ id }: ChatMessage) => {
+    const messageSeq = [...replies, ...prompts].find((item) => item.id === id)?.messageSeq;
+    if (messageSeq === undefined) return null;
+    return () => {
+      onClose();
+      navigate.toThread(threadId, { messageSeq });
+    };
+  };
+}
+
+export function ImageViewer({ images, position, loop, onPositionChange, onError, onClose }: ImageViewerProps) {
+  const index = wrap(position, images.length);
   const image = images[index]!;
   const many = images.length > 1;
   useBrowserDimmingModal(true);
+  const showInChat = useShowInChat(image.message.threadId, onClose);
+  const showCurrentInChat = showInChat(image.message);
 
   const content = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const constrainView = useCallback(
-    (view: PanZoomView) => {
-      if (picture.current === null || stage === null) return view;
-      return constrainPanZoomOffset({
-        contentSize: { width: picture.current.offsetWidth, height: picture.current.offsetHeight },
-        viewportSize: { width: stage.clientWidth, height: stage.clientHeight },
-        view,
-      });
-    },
-    [stage],
-  );
+  // Any part of a zoomed image can be dragged to where the image is when it fits.
+  const constrainView = useCallback((view: PanZoomView) => {
+    if (picture.current === null) return view;
+    const size = { width: picture.current.offsetWidth, height: picture.current.offsetHeight };
+    return constrainPanZoomOffset({ contentSize: size, viewportSize: size, view });
+  }, []);
   const { isDragging, pointerHandlers, resetView, view } = usePanZoom({
     constrainView,
     enabled: true,
@@ -66,48 +82,59 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
   const zoomed = view.scale > SCALE_LIMITS.min;
 
   const show = (next: number) => {
-    if (next < 0 || next >= images.length) return;
     resetView();
-    onIndexChange(next);
+    onPositionChange(next);
+  };
+  const canStep = (step: number) => many && (loop || images[index + step] !== undefined);
+  const move = (step: -1 | 1) => {
+    if (canStep(step)) show(position + step);
   };
 
-  // Dragging an image that is not zoomed switches images; a zoomed one pans.
-  const press = useRef<{ x: number; y: number; swipes: boolean } | null>(null);
-  const dragged = useRef(false);
+  // A drag anywhere switches images, and pans an image that is zoomed.
+  const press = useRef<{ x: number; y: number } | null>(null);
+  const closesOnClick = useRef(false);
   const [swipe, setSwipe] = useState(0);
   const endPress = () => {
     press.current = null;
     setSwipe(0);
   };
-  const onPointerDown = (event: PointerEvent) => {
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    const target = event.target as Element;
     endPress();
-    dragged.current = false;
-    if (!event.isPrimary || event.button !== 0) return;
-    const onButton = (event.target as Element).closest("button") !== null;
-    press.current = { x: event.clientX, y: event.clientY, swipes: many && !zoomed && !onButton };
+    // React also reports presses in the image's menu, which is outside this element.
+    const inside = event.currentTarget.contains(target);
+    closesOnClick.current = inside && target.closest("img, button, [data-strip]") === null;
+    // Control-click opens the menu.
+    if (!inside || !event.isPrimary || event.button !== 0 || event.ctrlKey) return;
+    if (target.closest("button, [data-strip]")) return;
+    press.current = { x: event.clientX, y: event.clientY };
+    if (zoomed) pointerHandlers.onPointerDown(event);
   };
-  const onPointerMove = (event: PointerEvent) => {
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (press.current === null) return;
     const deltaX = event.clientX - press.current.x;
-    if (Math.hypot(deltaX, event.clientY - press.current.y) > DRAG_START_PX) dragged.current = true;
-    if (dragged.current && press.current.swipes) setSwipe(deltaX);
-  };
-  const onPointerUp = (event: PointerEvent) => {
-    if (press.current === null) return;
-    const { x, swipes } = press.current;
-    endPress();
-    const deltaX = event.clientX - x;
-    if (swipes && Math.abs(deltaX) >= DRAG_SWITCH_PX) show(index + (deltaX < 0 ? 1 : -1));
-  };
-  const onClick = (event: MouseEvent) => {
     // Releasing a drag over the backdrop also clicks it.
-    if (!dragged.current && !(event.target as Element).closest("img, button, [data-strip]")) onClose();
+    if (Math.hypot(deltaX, event.clientY - press.current.y) > DRAG_START_PX) closesOnClick.current = false;
+    if (zoomed) pointerHandlers.onPointerMove(event);
+    else if (many && (swipe !== 0 || Math.abs(deltaX) > DRAG_START_PX)) setSwipe(deltaX);
+  };
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
+    if (press.current === null) return;
+    const deltaX = event.clientX - press.current.x;
+    endPress();
+    pointerHandlers.onPointerUp(event);
+    if (!zoomed && Math.abs(deltaX) >= DRAG_SWITCH_PX) move(deltaX < 0 ? 1 : -1);
+  };
+  const onPointerCancel = (event: PointerEvent<HTMLElement>) => {
+    endPress();
+    pointerHandlers.onPointerCancel(event);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : null;
+    if (step === null || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!event.currentTarget.contains(event.target as Node)) return;
     event.preventDefault();
-    show(index + step);
+    move(step);
   };
 
   const strip = useRef<HTMLDivElement>(null);
@@ -122,13 +149,13 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
       variant="ghost"
       size="icon"
       aria-label={step < 0 ? "Previous image" : "Next image"}
-      disabled={images[index + step] === undefined}
-      onClick={() => show(index + step)}
+      disabled={!canStep(step)}
+      onClick={() => move(step)}
       // The arrows sit at the image's edges, which move from image to image. Their
       // hit area reaches the window's edge, so a second click never lands on the backdrop.
       className={cn(
         CONTROL,
-        "relative z-10 before:absolute before:inset-y-0 before:w-screen disabled:pointer-events-auto disabled:cursor-default",
+        "pointer-events-auto relative before:absolute before:inset-y-0 before:w-screen disabled:pointer-events-auto disabled:cursor-default",
         step < 0 ? "before:right-0" : "before:left-0",
         zoomed && (step < 0 ? "absolute left-2" : "absolute right-2"),
         step < 0 ? "max-sm:absolute max-sm:left-2" : "max-sm:absolute max-sm:right-2",
@@ -138,6 +165,34 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
     </Button>
   );
 
+  // The neighbours wait beside the image, so a swipe brings the next one in. A slide keeps
+  // its element while it moves, and going round in a circle makes a new one.
+  const slides = [-1, 0, 1].filter((offset) => offset === 0 || canStep(offset)).map((offset) => {
+    const lap = Math.floor((position + offset) / images.length);
+    const item = images[wrap(position + offset, images.length)]!;
+    const current = offset === 0;
+    return (
+      <div
+        key={`${lap}:${item.key}`}
+        aria-hidden={!current}
+        style={{ transform: `translateX(calc(${offset * 100}% + ${zoomed ? 0 : swipe}px))` }}
+        className={cn(
+          "absolute inset-0 flex items-center justify-center p-4",
+          swipe === 0 && "transition-transform duration-200 ease-out motion-reduce:transition-none",
+        )}
+      >
+        <img
+          src={item.src}
+          alt={item.alt}
+          onError={() => onError(item.src)}
+          draggable={false}
+          style={{ transform: current && zoomed ? createPanZoomTransform(view) : undefined }}
+          className={cn(FIT, "rounded-md", many && "sm:max-w-[calc(100%-7rem)]")}
+        />
+      </div>
+    );
+  });
+
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
@@ -145,40 +200,50 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
           {...usePortalScopeProps()}
           ref={content}
           aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex touch-none select-none flex-col overflow-hidden bg-black/90 text-white outline-none duration-150 animate-in fade-in-0 motion-reduce:animate-none"
+          className={cn(
+            "fixed inset-0 z-50 flex touch-none select-none flex-col overflow-hidden bg-black/90 text-white outline-none duration-150 animate-in fade-in-0 motion-reduce:animate-none",
+            isDragging || swipe !== 0 ? "cursor-grabbing" : zoomed ? "cursor-grab" : many && "[&_[data-stage]_img]:cursor-grab",
+          )}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             content.current?.focus();
           }}
-          onClick={onClick}
+          onClick={() => closesOnClick.current && onClose()}
           onKeyDown={onKeyDown}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={endPress}
+          onPointerCancel={onPointerCancel}
         >
           <DialogPrimitive.Title className="sr-only">Chat images</DialogPrimitive.Title>
-          <div ref={setStage} className="relative flex min-h-0 flex-1 items-center justify-center gap-3 p-4">
-            {many && arrow(-1)}
-            <img
-              key={image.key}
-              ref={picture}
-              src={image.src}
-              alt={image.alt}
-              onError={() => onError(image.src)}
-              draggable={false}
-              style={{
-                transform: zoomed ? createPanZoomTransform(view) : swipe !== 0 ? `translateX(${swipe}px)` : undefined,
+          <ImageMenu src={image.src} onShowInChat={showCurrentInChat}>
+            <div
+              ref={setStage}
+              data-stage=""
+              className="relative min-h-0 flex-1"
+              onContextMenu={(event) => {
+                if (!(event.target as Element).closest("img")) event.preventDefault();
               }}
-              className={cn(
-                "max-h-full max-w-full shrink-0 rounded-md object-contain",
-                many && "sm:max-w-[calc(100%-7rem)]",
-                (zoomed || many) && (isDragging || swipe !== 0 ? "cursor-grabbing" : "cursor-grab"),
-              )}
-              {...(zoomed ? pointerHandlers : {})}
-            />
-            {many && arrow(1)}
-          </div>
+            >
+              {slides}
+              {/* The arrows stand at the edges of an unseen copy of the image, which a swipe does not move. */}
+              <div
+                className={cn(
+                  "pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-3 p-4 transition-opacity duration-150",
+                  swipe !== 0 && "opacity-0",
+                )}
+              >
+                {many && arrow(-1)}
+                <img
+                  ref={picture}
+                  src={image.src}
+                  alt=""
+                  className={cn(FIT, "invisible", many && "sm:max-w-[calc(100%-7rem)]")}
+                />
+                {many && arrow(1)}
+              </div>
+            </div>
+          </ImageMenu>
           <div className="relative z-10 flex flex-col items-center gap-2 pb-3 text-sm">
             <p role="status" className="max-w-full truncate px-4">
               {many && `${index + 1} / ${images.length} · `}
@@ -191,27 +256,28 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
                 className="relative flex max-w-full touch-pan-x gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]"
               >
                 {images.map((item, i) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    aria-label={`Show image ${i + 1} of ${images.length}: ${item.alt}`}
-                    aria-current={i === index}
-                    onClick={() => show(i)}
-                    className={cn(
-                      "size-20 shrink-0 cursor-pointer overflow-hidden rounded-md bg-white/10 outline-none ring-white transition-opacity focus-visible:ring-2",
-                      i === index ? "ring-2" : "opacity-55 hover:opacity-100",
-                      item.startsGroup && i > 0 && "ml-3",
-                    )}
-                  >
-                    <img
-                      src={item.src}
-                      alt=""
-                      loading="lazy"
-                      draggable={false}
-                      onError={() => onError(item.src)}
-                      className="size-full object-cover"
-                    />
-                  </button>
+                  <ImageMenu key={item.key} src={item.src} onShowInChat={showInChat(item.message)}>
+                    <button
+                      type="button"
+                      aria-label={`Show image ${i + 1} of ${images.length}: ${item.alt}`}
+                      aria-current={i === index}
+                      onClick={() => show(position - index + i)}
+                      className={cn(
+                        "size-20 shrink-0 cursor-pointer overflow-hidden rounded-md bg-white/10 outline-none ring-white transition-opacity focus-visible:ring-2",
+                        i === index ? "ring-2" : "opacity-55 hover:opacity-100",
+                        item.startsGroup && i > 0 && "ml-3",
+                      )}
+                    >
+                      <img
+                        src={item.src}
+                        alt=""
+                        loading="lazy"
+                        draggable={false}
+                        onError={() => onError(item.src)}
+                        className="size-full object-cover"
+                      />
+                    </button>
+                  </ImageMenu>
                 ))}
               </div>
             )}
@@ -227,16 +293,21 @@ export function ImageViewer({ images, index, onIndexChange, onError, onClose }: 
               <Icon name="Minimize2" className="size-5" />
             </Button>
           )}
-          <DialogPrimitive.Close asChild>
+          <div className="absolute right-2 top-2 z-10 flex gap-2">
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="Close image viewer"
-              className={cn(CONTROL, "absolute right-2 top-2 z-10")}
+              disabled={showCurrentInChat === null}
+              onClick={() => showCurrentInChat?.()}
+              className={cn(CONTROL, "w-auto px-4")}
             >
-              <Icon name="X" className="size-5" />
+              Show in chat
             </Button>
-          </DialogPrimitive.Close>
+            <DialogPrimitive.Close asChild>
+              <Button variant="ghost" size="icon" aria-label="Close image viewer" className={CONTROL}>
+                <Icon name="X" className="size-5" />
+              </Button>
+            </DialogPrimitive.Close>
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

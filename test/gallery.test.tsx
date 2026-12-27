@@ -28,8 +28,23 @@ const settle = () =>
   });
 
 let slot: ReturnType<typeof renderSlot>;
-async function start() {
-  slot = renderSlot(app.appOverlays[0]!, {});
+
+async function start(settings = { loop: false }) {
+  slot = renderSlot(app.appOverlays[0]!, {}, {
+    settings,
+    conversationOutlines: {
+      thr_one: {
+        assistant: [0, 1].map((i) => ({
+          id: `thr_one:assistant:${i}`,
+          messageSeq: 10 + i,
+          role: "assistant",
+          preview: "",
+          senderThreadId: null,
+          attachmentSummary: null,
+        })),
+      },
+    },
+  });
   await settle();
 }
 
@@ -42,7 +57,14 @@ const galleries = () =>
   );
 const viewer = () => screen.queryByRole("dialog");
 const status = () => within(viewer()!).getByRole("status").textContent;
-const shown = () => viewer()!.querySelector<HTMLImageElement>("img")!;
+const shown = () => within(viewer()!).getByRole<HTMLImageElement>("img");
+/** The images on the stage, left to right, with where each is. */
+const slides = () =>
+  [...viewer()!.querySelectorAll<HTMLImageElement>("[data-stage] img:not(.invisible)")].map((img) => [
+    img.alt,
+    img.parentElement!.style.transform,
+  ]);
+const at = (clientX: number, clientY = 300) => ({ isPrimary: true, button: 0, pointerId: 1, clientX, clientY });
 const thumbnails = () => within(viewer()!).getAllByRole("button", { name: /^Show image/ });
 const tile = (name: string) => screen.getByRole("button", { name: new RegExp(`^Open image .*: ${name}$`) });
 
@@ -144,6 +166,31 @@ it("moves through the whole chat with arrows, keys and the strip", async () => {
   expect(thumbnails().map((item) => item.getAttribute("aria-current"))).toEqual(["true", "false", "false"]);
 });
 
+it("goes round in a circle when the setting is on", async () => {
+  chat(`<p>${image("a")}${image("b")}${image("c")}</p>`);
+  await start({ loop: true });
+  fireEvent.click(tile("a"));
+  fireEvent.click(screen.getByRole("button", { name: "Previous image" }));
+  expect(status()).toBe("3 / 3 · c");
+  fireEvent.keyDown(viewer()!, { key: "ArrowRight" });
+  expect(status()).toBe("1 / 3 · a");
+  fireEvent.pointerDown(shown(), at(500));
+  fireEvent.pointerMove(viewer()!, at(620));
+  fireEvent.pointerUp(viewer()!, at(620));
+  expect(status()).toBe("3 / 3 · c");
+});
+
+it("keeps a single image in place", async () => {
+  chat(`<p>${image("a")}</p>`);
+  await start({ loop: true });
+  fireEvent.click(tile("a"));
+  fireEvent.wheel(shown(), { deltaY: -100 });
+  const { transform } = shown().style;
+  fireEvent.keyDown(viewer()!, { key: "ArrowRight" });
+  expect(shown().style.transform).toBe(transform);
+  expect(screen.queryByRole("button", { name: "Next image" })).toBeNull();
+});
+
 it("shows an image that several messages repeat once, where it was opened", async () => {
   chat(
     `<p>${link("x", "first x")} ${link("y", "first y")}</p>`,
@@ -182,17 +229,22 @@ it("switches by dragging and closes only on a plain backdrop click", async () =>
   await start();
   fireEvent.click(tile("a"));
   const drag = (from: Element, deltaX: number) => {
-    const at = (clientX: number) => ({ isPrimary: true, button: 0, clientX, clientY: 300 });
     fireEvent.pointerDown(from, at(500));
     fireEvent.pointerMove(viewer()!, at(500 + deltaX));
-    const { transform } = shown().style;
+    const during = slides();
     fireEvent.pointerUp(viewer()!, at(500 + deltaX));
     fireEvent.click(viewer()!);
-    return transform;
+    return during;
   };
-  expect(drag(shown(), -120)).toBe("translateX(-120px)");
+  expect(drag(shown(), -120)).toEqual([
+    ["a", "translateX(calc(0% + -120px))"],
+    ["b", "translateX(calc(100% + -120px))"],
+  ]);
   expect(status()).toBe("2 / 2 · b");
-  expect(shown().style.transform).toBe("");
+  expect(slides()).toEqual([
+    ["a", "translateX(calc(-100% + 0px))"],
+    ["b", "translateX(calc(0% + 0px))"],
+  ]);
   drag(viewer()!, 120);
   expect(status()).toBe("1 / 2 · a");
   drag(viewer()!, -20);
@@ -213,8 +265,50 @@ it("zooms with the wheel, and dragging then pans instead of switching", async ()
   fireEvent.click(screen.getByRole("button", { name: "Fit image to screen" }));
   expect(shown().style.transform).toBe("");
   fireEvent.wheel(shown(), { deltaY: -100 });
+  const picture = viewer()!.querySelector<HTMLImageElement>("img.invisible")!;
+  Object.defineProperties(picture, { offsetWidth: { value: 1000 }, offsetHeight: { value: 500 } });
+  viewer()!.setPointerCapture = viewer()!.releasePointerCapture = () => {};
+  viewer()!.hasPointerCapture = () => true;
+  // The backdrop beside the image pans it too, up to where its edge was before the zoom.
+  const stage = viewer()!.querySelector("[data-stage]")!;
+  fireEvent.pointerDown(stage, at(500));
+  fireEvent.pointerMove(viewer()!, at(420, 280));
+  expect(shown().style.transform).toBe("translate(-80px, -20px) scale(1.22)");
+  fireEvent.pointerMove(viewer()!, at(100, 280));
+  expect(shown().style.transform).toBe("translate(-110px, -20px) scale(1.22)");
+  fireEvent.pointerUp(viewer()!, at(100, 280));
+  fireEvent.click(viewer()!);
+  expect(status()).toBe("1 / 2 · a");
   fireEvent.click(thumbnails()[1]!);
   expect(shown().style.transform).toBe("");
+});
+
+it("offers what to do with an image file, and leaves web images to the app's menu", async () => {
+  chat(`<p>${image("web")}</p>`, `<p>${link("мой файл")}</p>`);
+  await start();
+  const pick = async (element: Element, name: string) => {
+    expect(fireEvent.contextMenu(element)).toBe(false);
+    await act(async () => fireEvent.click(await screen.findByRole("menuitem", { name })));
+  };
+  expect(fireEvent.contextMenu(tile("web"))).toBe(true);
+  const local = tile("мой файл");
+  fireEvent.contextMenu(local);
+  expect(screen.queryByRole("menuitem", { name: "Show in chat" })).toBeNull();
+  await pick(local, "Copy file path");
+  expect(viewer()).toBeNull();
+
+  fireEvent.click(tile("web"));
+  expect(fireEvent.contextMenu(shown())).toBe(true);
+  // A thumbnail's menu is about its image, not about the one on the stage.
+  await pick(thumbnails()[1]!, "Copy image");
+  expect(status()).toBe("1 / 2 · web");
+  expect(slot.inspection.experimental_clipboardWrites).toEqual([
+    { text: "/tmp/мой файл.png" },
+    { text: "", imageUrl: linkSrc(encodeURIComponent("мой файл")) },
+  ]);
+  await pick(thumbnails()[1]!, "Show in chat");
+  expect(viewer()).toBeNull();
+  expect(slot.inspection.navigateCalls).toMatchObject([{ threadId: "thr_one", options: { messageSeq: 11 } }]);
 });
 
 it("hides bb's browser view and holds bb's shortcuts only while it is open", async () => {

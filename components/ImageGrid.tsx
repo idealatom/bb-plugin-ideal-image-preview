@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { ImageMenu } from "@/components/ImageMenu";
 import type { ChatImage } from "@/lib/chat-images";
 import { usePortalScopeProps } from "@/lib/portal-scope";
 import { cn } from "@/lib/utils";
@@ -36,29 +37,30 @@ export function ImageGrid({ images, onOpen, onError }: ImageGridProps) {
       )}
     >
       {images.slice(0, MAX_TILES).map((image, index) => (
-        <button
-          key={`${index}:${image.src}`}
-          type="button"
-          aria-label={`Open image ${index + 1} of ${images.length}: ${image.alt}`}
-          onClick={() => onOpen(index)}
-          className={cn(
-            "relative cursor-zoom-in overflow-hidden rounded-lg border border-border bg-card outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring",
-            single ? "max-w-full" : "aspect-[4/3]",
-          )}
-        >
-          <img
-            src={image.src}
-            alt=""
-            onError={() => onError(image.src)}
-            style={single ? thumbnailBox(image) : undefined}
-            className={single ? "block max-h-64 max-w-[min(100%,20rem)]" : "size-full object-cover"}
-          />
-          {index === MAX_TILES - 1 && more > 0 && (
-            <span className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-semibold text-white">
-              +{more}
-            </span>
-          )}
-        </button>
+        <ImageMenu key={`${index}:${image.src}`} src={image.src}>
+          <button
+            type="button"
+            aria-label={`Open image ${index + 1} of ${images.length}: ${image.alt}`}
+            onClick={() => onOpen(index)}
+            className={cn(
+              "relative cursor-zoom-in overflow-hidden rounded-lg border border-border bg-card outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring",
+              single ? "max-w-full" : "aspect-[4/3]",
+            )}
+          >
+            <img
+              src={image.src}
+              alt=""
+              onError={() => onError(image.src)}
+              style={single ? thumbnailBox(image) : undefined}
+              className={single ? "block max-h-64 max-w-[min(100%,20rem)]" : "size-full object-cover"}
+            />
+            {index === MAX_TILES - 1 && more > 0 && (
+              <span className="absolute inset-0 grid place-items-center bg-black/55 text-2xl font-semibold text-white">
+                +{more}
+              </span>
+            )}
+          </button>
+        </ImageMenu>
       ))}
     </div>
   );
