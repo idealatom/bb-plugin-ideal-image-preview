@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { loadPluginApp, renderSlot } from "@get-bb/plugin-sdk/testing/app";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const app = await loadPluginApp(() => import("../app"));
 
@@ -20,6 +20,17 @@ function chat(...messages: string[]) {
     .join("");
   document.body.append(timeline);
   return timeline;
+}
+
+/** Puts a message of the user's above the chat's first one, with images attached the way bb shows them. */
+function attach(timeline: Element, ...names: string[]) {
+  const thumbnails = names.map(
+    (name) => `<button type="button" class="cursor-zoom-in" aria-label="${name}"><img src="/attached/${name}.png" alt="${name}"></button>`,
+  );
+  timeline.insertAdjacentHTML(
+    "afterbegin",
+    `<div data-timeline-row-id="thr_one:user-seed:1"><div data-message-column=""><div data-markdown-preview=""><p>Look</p></div><div><div>${thumbnails.join("")}</div></div></div></div>`,
+  );
 }
 
 const settle = () =>
@@ -218,6 +229,40 @@ it("shows an image that several messages repeat once, where it was opened", asyn
   fireEvent.click(tile("first x"));
   expect(names()).toEqual(["first x", "first y", "z", "remote", "remote"]);
   expect(status()).toBe("1 / 5 · first x");
+});
+
+it("shows attached images in the same viewer, and leaves their thumbnails to bb", async () => {
+  const timeline = chat(`<p>${image("reply")}</p>`);
+  attach(timeline, "one", "two");
+  const attached = timeline.firstElementChild!;
+  const before = attached.outerHTML;
+  const bbOpens = vi.fn();
+  attached.addEventListener("click", bbOpens);
+  await start();
+  expect(galleries()).toEqual([["reply"]]);
+  expect(attached.outerHTML).toBe(before);
+
+  fireEvent.click(screen.getByRole("button", { name: "two" }).querySelector("img")!);
+  expect(status()).toBe("2 / 3 · two");
+  fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+  expect(status()).toBe("3 / 3 · reply");
+  fireEvent.keyDown(viewer()!, { key: "Escape" });
+  fireEvent.click(tile("reply"));
+  expect(thumbnails()).toHaveLength(3);
+  expect(bbOpens).not.toHaveBeenCalled();
+
+  // One that does not load is bb's again, and so are all of them without the plugin.
+  fireEvent.error(thumbnails()[0]!.querySelector("img")!);
+  expect(status()).toBe("2 / 2 · reply");
+  fireEvent.keyDown(viewer()!, { key: "Escape" });
+  await settle();
+  fireEvent.click(screen.getByRole("button", { name: "one" }));
+  expect(viewer()).toBeNull();
+  expect(bbOpens).toHaveBeenCalledTimes(1);
+  slot.lifecycle.unmount();
+  fireEvent.click(screen.getByRole("button", { name: "two" }));
+  expect(bbOpens).toHaveBeenCalledTimes(2);
+  expect(attached.outerHTML).toBe(before);
 });
 
 it("drops an image that does not load from the open viewer", async () => {

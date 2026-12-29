@@ -2,7 +2,8 @@
 //
 // bb has no slot for drawing a message's images, so this reads the rendered
 // messages. React owns those nodes: they are never moved or removed, only hidden,
-// and a gallery gets its own element beside them.
+// and a gallery gets its own element beside them. Images attached to a message keep
+// bb's small thumbnails.
 
 export interface ChatImage {
   src: string;
@@ -16,10 +17,12 @@ export interface ChatMessage {
   threadId: string;
 }
 
-/** Images to show together, and the element of ours to draw them in. */
+/** Images to show together. */
 export interface ImageGroup {
   id: number;
+  /** The element of ours to draw them in, or bb's own row of thumbnails if they are attached. */
   mount: HTMLElement;
+  attached: boolean;
   message: ChatMessage;
   images: ChatImage[];
 }
@@ -45,6 +48,7 @@ interface PlannedGroup {
 
 const MESSAGE = "[data-message-column] [data-markdown-preview]";
 const MARKDOWN_IMAGE = "img[data-markdown-image]";
+const ATTACHED_IMAGE = "[data-message-column] button.cursor-zoom-in > img";
 const MOUNT = "[data-ideal-image-preview]";
 const IMAGE_FILE = /\.(?:avif|bmp|gif|jpe?g|png|svg|webp)$/i;
 
@@ -163,7 +167,8 @@ function planMessage(
 
 export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatImages {
   const rejected = new Set<string>();
-  let mounts = new Map<HTMLElement, { id: number; mount: HTMLElement }>();
+  const ids = new WeakMap<HTMLElement, number>();
+  let mounts = new Map<HTMLElement, HTMLElement>();
   let hidden = new Set<HTMLElement>();
   let signature = "[]";
   let nextId = 1;
@@ -172,7 +177,11 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
   const createMount = () => {
     const mount = document.createElement("div");
     mount.dataset.idealImagePreview = "";
-    return { id: nextId++, mount };
+    return mount;
+  };
+  const toGroup = (mount: HTMLElement, attached: boolean, message: ChatMessage, images: ChatImage[]): ImageGroup => {
+    if (!ids.has(mount)) ids.set(mount, nextId++);
+    return { id: ids.get(mount)!, mount, attached, message, images };
   };
 
   const scan = () => {
@@ -180,17 +189,27 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     const nextHidden = new Set<HTMLElement>();
     const nextMounts: typeof mounts = new Map();
     const groups: ImageGroup[] = [];
-    for (const content of document.querySelectorAll(MESSAGE)) {
-      const message = toChatMessage(content);
+    for (const element of document.querySelectorAll<HTMLElement>(`${MESSAGE}, ${ATTACHED_IMAGE}`)) {
+      const message = toChatMessage(element);
       if (message === null) continue;
-      for (const { owner, place, sources } of planMessage(content, message.threadId, rejected, nextHidden)) {
-        const entry = mounts.get(owner) ?? createMount();
-        nextMounts.set(owner, entry);
-        place(entry.mount);
-        groups.push({ ...entry, message, images: sources.map((source) => source.image) });
+      if (isImage(element)) {
+        const image = { src: element.getAttribute("src") ?? "", alt: element.alt };
+        // Our own thumbnails look the same, but are in the message's text.
+        if (element.closest(MESSAGE) !== null || image.src === "" || rejected.has(image.src)) continue;
+        const row = element.parentElement!.parentElement!;
+        const last = groups.at(-1);
+        if (last?.mount === row) last.images.push(image);
+        else groups.push(toGroup(row, true, message, [image]));
+        continue;
+      }
+      for (const { owner, place, sources } of planMessage(element, message.threadId, rejected, nextHidden)) {
+        const mount = mounts.get(owner) ?? createMount();
+        nextMounts.set(owner, mount);
+        place(mount);
+        groups.push(toGroup(mount, false, message, sources.map((source) => source.image)));
       }
     }
-    for (const [owner, { mount }] of mounts) if (!nextMounts.has(owner)) mount.remove();
+    for (const [owner, mount] of mounts) if (!nextMounts.has(owner)) mount.remove();
     for (const element of hidden) if (!nextHidden.has(element)) element.hidden = false;
     for (const element of nextHidden) if (!element.hidden) element.hidden = true;
     mounts = nextMounts;
@@ -222,7 +241,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     dispose() {
       observer.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
-      for (const { mount } of mounts.values()) mount.remove();
+      for (const mount of mounts.values()) mount.remove();
       for (const element of hidden) element.hidden = false;
     },
   };

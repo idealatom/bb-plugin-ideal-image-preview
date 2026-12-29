@@ -3,7 +3,7 @@ Agents answer with screenshots, and bb shows each one at full width, one under t
 ## What you get
 
 - **Thumbnails in the chat.** Images with no text between them share one grid. It holds 4, 6, 9 or all of them, as you choose in the settings, and every thumbnail shows its whole image. A link to an image file gets a thumbnail too, and the link stays.
-- **One viewer for the whole chat.** It goes through the images of all the messages, not only the one you clicked. Drag to swipe, use the arrow keys, or pick an image in the strip below. The last one leads back to the first, or turn that off in the settings.
+- **One viewer for the whole chat.** It goes through the images of all the messages, yours and the agent's, not only the one you clicked. Drag to swipe, use the arrow keys, or pick an image in the strip below. The last one leads back to the first, or turn that off in the settings.
 - **Zoom and pan.** Zoom with the wheel or a pinch, then drag from anywhere on the screen.
 - **The way back.** "Show in chat" closes the viewer and scrolls to the image's message.
 - **A right-click menu.** Copy the image, save it, show its file in Finder, or copy the file's path. In the viewer, ⌘C or Ctrl+C copies the open image.
@@ -11,7 +11,7 @@ Agents answer with screenshots, and bb shows each one at full width, one under t
 ## Good to know
 
 - The viewer has the images of the messages that bb has loaded. Scroll up in a long chat to load older ones.
-- Images you attach to your own messages still open in bb's viewer.
+- Images you attach to your own messages keep bb's small thumbnails. A click opens them in this viewer.
 - "Show in Finder" is there on a Mac, for files on the machine where the bb server runs.
 - It needs bb 0.52 or later. It needs no account and no external service.
 - It replaces [Image Preview](https://github.com/Dwite/bb-plugin-image-preview) by Dwite, which gave the idea. Disable that one, or both add thumbnails.

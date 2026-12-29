@@ -51,6 +51,21 @@ function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
     return images.dispose;
   }, []);
 
+  // A click on bb's thumbnail of an attached image opens this viewer, not bb's own.
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      const thumbnail = event.target instanceof Element ? event.target.closest("button") : null;
+      const src = thumbnail?.querySelector("img")?.getAttribute("src");
+      const group = groups.find(({ attached, mount }) => attached && mount === thumbnail?.parentElement);
+      const index = group?.images.findIndex((image) => image.src === src) ?? -1;
+      if (group === undefined || index < 0) return;
+      event.stopPropagation();
+      setViewer(openChat(groups, group, index));
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [groups]);
+
   /** An image that does not load leaves the chat gallery and the open viewer. */
   const reject = (src: string) => {
     chat.current?.reject(src);
@@ -67,7 +82,7 @@ function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
 
   return (
     <>
-      {groups.map((group) =>
+      {groups.filter((group) => !group.attached).map((group) =>
         createPortal(
           <ImageGrid
             images={group.images}

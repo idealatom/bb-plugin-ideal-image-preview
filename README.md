@@ -44,7 +44,7 @@ Images with no text between them share one grid. It shows up to four, or more if
 
 ### One viewer for the whole chat
 
-Click a thumbnail. The viewer goes through the images of all the messages, not only this one, and an image that several messages repeat shows once. The strip below takes you to any of them. "Show in chat" closes the viewer and scrolls to the image's message.
+Click a thumbnail. The viewer goes through the images of all the messages, not only this one, and the ones you attached are there too. An image that several messages repeat shows once. The strip below takes you to any of them. "Show in chat" closes the viewer and scrolls to the image's message.
 
 ![The viewer: a catalog page in the middle, arrows on both sides, and below it 3 / 8, Catalog, a Show in chat button and a strip of eight thumbnails](screenshots/viewer.png)
 
@@ -91,10 +91,10 @@ Fewer images make a smaller grid: one keeps its proportions, two and four go in 
 ## Good to know
 
 - The viewer has the images of the messages that bb has loaded. Scroll up in a long chat to load older ones.
-- Images you attach to your own messages still open in bb's viewer.
+- Images you attach to your own messages keep bb's small thumbnails. A click opens them in this viewer.
 - Images in tables, images that are links, and images that do not load are left to bb.
 - "Show in Finder" is there on a Mac, for files on the machine where the bb server runs.
-- Images from the web keep the desktop app's own right-click menu.
+- Images from the web and the ones you attach keep the desktop app's own right-click menu.
 
 ## Development
 
