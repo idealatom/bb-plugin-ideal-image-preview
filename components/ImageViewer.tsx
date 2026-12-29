@@ -244,11 +244,21 @@ export function ImageViewer({ images, position, loop, onPositionChange, onError,
               </div>
             </div>
           </ImageMenu>
-          <div className="relative z-10 flex flex-col items-center gap-2 pb-3 text-sm">
-            <p role="status" className="max-w-full truncate px-4">
-              {many && `${index + 1} / ${images.length} · `}
-              {image.alt}
-            </p>
+          <div className={cn("relative z-10 flex flex-col items-center gap-1 pb-3 text-sm", zoomed && "bg-black")}>
+            <div className="flex max-w-full items-center gap-3 px-4">
+              <p role="status" className="truncate">
+                {many && `${index + 1} / ${images.length} · `}
+                {image.alt}
+              </p>
+              <Button
+                variant="ghost"
+                disabled={showCurrentInChat === null}
+                onClick={() => showCurrentInChat?.()}
+                className="h-8 shrink-0 rounded-full bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"
+              >
+                Show in chat
+              </Button>
+            </div>
             {many && (
               <div
                 ref={strip}
@@ -293,21 +303,16 @@ export function ImageViewer({ images, position, loop, onPositionChange, onError,
               <Icon name="Minimize2" className="size-5" />
             </Button>
           )}
-          <div className="absolute right-2 top-2 z-10 flex gap-2">
+          <DialogPrimitive.Close asChild>
             <Button
               variant="ghost"
-              disabled={showCurrentInChat === null}
-              onClick={() => showCurrentInChat?.()}
-              className={cn(CONTROL, "w-auto px-4")}
+              size="icon"
+              aria-label="Close image viewer"
+              className={cn(CONTROL, "absolute right-2 top-2 z-10")}
             >
-              Show in chat
+              <Icon name="X" className="size-5" />
             </Button>
-            <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon" aria-label="Close image viewer" className={CONTROL}>
-                <Icon name="X" className="size-5" />
-              </Button>
-            </DialogPrimitive.Close>
-          </div>
+          </DialogPrimitive.Close>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

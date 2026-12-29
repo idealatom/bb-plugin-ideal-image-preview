@@ -5,8 +5,12 @@
   "keywords": [
     "bb-plugin",
     "images",
+    "screenshots",
     "gallery",
-    "lightbox"
+    "thumbnails",
+    "image-viewer",
+    "lightbox",
+    "zoom"
   ],
   "engines": {
     "bb": ">=0.52",
@@ -14,12 +18,22 @@
   },
   "bb": {
     "name": "Ideal Image Preview",
-    "description": "Chat images as compact thumbnails, with a viewer that moves through the whole chat: thumbnail strip, drag to switch, zoom.",
+    "description": "Flip through a chat's images without scrolling: thumbnails in the messages, and a full-window viewer with swiping and zoom.",
     "branding": {
-      "icon": "Image"
+      "icon": "./icon.svg"
     },
     "server": "./server.ts",
     "app": "./app.tsx"
+  },
+  "bbMarketplace": {
+    "category": "thread-content",
+    "screenshots": [
+      "./screenshots/viewer.png",
+      "./screenshots/chat.png",
+      "./screenshots/swipe.png",
+      "./screenshots/zoom.png",
+      "./screenshots/menu.png"
+    ]
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.1",

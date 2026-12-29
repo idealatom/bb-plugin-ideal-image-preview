@@ -4,6 +4,7 @@ import { useSettings } from "@get-bb/plugin-sdk/app";
 import { ImageGrid } from "@/components/ImageGrid";
 import { ImageViewer, wrap, type ViewerImage } from "@/components/ImageViewer";
 import { file, watchChatImages, type ChatImages, type ImageGroup } from "@/lib/chat-images";
+import { GRIDS } from "@/lib/grids";
 
 const TIMELINE = '[data-timeline-row-list="top-level"]';
 
@@ -31,8 +32,14 @@ function openChat(groups: readonly ImageGroup[], group: ImageGroup, index: numbe
   return { images, position: images.findIndex((image) => image.key === start) };
 }
 
+/** Leaves bb's images alone until the settings are there, so the grid does not change its size. */
 export function ChatGallery() {
-  const loop = useSettings().values?.loop === true;
+  const settings = useSettings().values;
+  if (settings === undefined) return null;
+  return <Gallery loop={settings.loop === true} maxTiles={GRIDS[settings.grid as keyof typeof GRIDS]} />;
+}
+
+function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
   const [groups, setGroups] = useState<ImageGroup[]>([]);
   // What was in the chat when the viewer opened, so new messages don't shift it.
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; position: number } | null>(null);
@@ -64,6 +71,7 @@ export function ChatGallery() {
         createPortal(
           <ImageGrid
             images={group.images}
+            maxTiles={maxTiles}
             onOpen={(index) => setViewer(openChat(groups, group, index))}
             onError={reject}
           />,

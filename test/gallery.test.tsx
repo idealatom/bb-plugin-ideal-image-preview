@@ -29,9 +29,9 @@ const settle = () =>
 
 let slot: ReturnType<typeof renderSlot>;
 
-async function start(settings = { loop: false }) {
+async function start(settings: { loop?: boolean; grid?: string } = {}) {
   slot = renderSlot(app.appOverlays[0]!, {}, {
-    settings,
+    settings: { loop: false, grid: "2x2", ...settings },
     conversationOutlines: {
       thr_one: {
         assistant: [0, 1].map((i) => ({
@@ -144,6 +144,18 @@ it("shows four tiles and how many more there are", async () => {
   await start();
   expect(galleries()).toEqual([["a", "b", "c", "d"]]);
   expect(tile("d").textContent).toBe("+2");
+});
+
+it.each([
+  ["3x2", 6, "+4"],
+  ["3x3", 9, "+1"],
+  ["all", 10, ""],
+])("shows as many tiles as the %s grid holds", async (grid, tiles, more) => {
+  const names = [..."abcdefghij"];
+  chat(`<p>${names.map((name) => image(name)).join("")}</p>`);
+  await start({ grid });
+  expect(galleries()).toEqual([names.slice(0, tiles)]);
+  expect(tile(names[tiles - 1]!).textContent).toBe(more);
 });
 
 it("moves through the whole chat with arrows, keys and the strip", async () => {
