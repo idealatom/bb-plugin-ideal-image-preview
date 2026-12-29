@@ -62,7 +62,7 @@ Zoom with the wheel or a pinch. While you are zoomed in, dragging moves the imag
 
 ### Get to the file
 
-Right-click a thumbnail in the chat, the open image, or a thumbnail in the strip: copy the image, save it, show its file in Finder, or copy the file's path.
+Right-click a thumbnail in the chat, the open image, or a thumbnail in the strip: copy the image, save it, show its file in Finder, or copy the file's path. In the viewer, ⌘C or Ctrl+C copies the open image.
 
 ![The menu over a thumbnail: Copy image, Save image as, Show in Finder, Copy file path](screenshots/menu.png)
 

@@ -25,6 +25,13 @@ interface ImageMenuProps {
   children: ReactElement;
 }
 
+const copy = async (content: ExperimentalClipboardContent, what: string) => {
+  if (await experimental_copyToClipboard(content)) toast.success(`${what} copied`);
+  else toast.error(`${what} could not be copied`);
+};
+
+export const copyImage = (src: string) => copy({ text: "", imageUrl: src }, "Image");
+
 /**
  * The menu of an image that is a file. It takes the place of the desktop app's own
  * image menu, which plugins can't extend; an image from the web keeps that one.
@@ -33,10 +40,6 @@ export function ImageMenu({ src, onShowInChat, children }: ImageMenuProps) {
   const rpc = useRpc<typeof rpcContract>();
   const path = localPath(src);
 
-  const copy = async (content: ExperimentalClipboardContent, what: string) => {
-    if (await experimental_copyToClipboard(content)) toast.success(`${what} copied`);
-    else toast.error(`${what} could not be copied`);
-  };
   const showInFinder = async (file: string) => {
     try {
       await rpc.call("showInFinder", { path: file });
@@ -52,7 +55,7 @@ export function ImageMenu({ src, onShowInChat, children }: ImageMenuProps) {
       </ContextMenuTrigger>
       {path !== null && (
         <ContextMenuContent>
-          <ContextMenuItem onSelect={() => void copy({ text: "", imageUrl: src }, "Image")}>Copy image</ContextMenuItem>
+          <ContextMenuItem onSelect={() => void copyImage(src)}>Copy image</ContextMenuItem>
           <ContextMenuItem
             onSelect={() => void experimental_saveFile({ fileName: path.split("/").pop()!, url: src })}
           >

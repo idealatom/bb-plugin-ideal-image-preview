@@ -323,6 +323,24 @@ it("offers what to do with an image file, and leaves web images to the app's men
   expect(slot.inspection.navigateCalls).toMatchObject([{ threadId: "thr_one", options: { messageSeq: 11 } }]);
 });
 
+it("copies the image on the stage with the keyboard, in any layout", async () => {
+  chat(`<p>${image("a")}${image("b")}</p>`);
+  await start();
+  const press = (init: KeyboardEventInit) => act(async () => void fireEvent.keyDown(viewer()!, { code: "KeyC", ...init }));
+  fireEvent.click(tile("a"));
+  await press({ key: "c", metaKey: true });
+  fireEvent.keyDown(viewer()!, { key: "ArrowRight" });
+  await press({ key: "с", ctrlKey: true });
+  await press({ key: "c", metaKey: true, repeat: true });
+  await press({ key: "c" });
+  await press({ key: "C", metaKey: true, shiftKey: true });
+  expect(slot.inspection.experimental_clipboardWrites).toEqual([
+    { text: "", imageUrl: "/files/a.png" },
+    { text: "", imageUrl: "/files/b.png" },
+  ]);
+  expect(status()).toBe("2 / 2 · b");
+});
+
 it("hides bb's browser view and holds bb's shortcuts only while it is open", async () => {
   chat(`<p>${image("a")}</p>`);
   await start();

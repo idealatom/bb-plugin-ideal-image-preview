@@ -1,7 +1,7 @@
 import { experimental_useConversationOutline, useBbNavigate } from "@get-bb/plugin-sdk/app";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { ImageMenu } from "@/components/ImageMenu";
+import { copyImage, ImageMenu } from "@/components/ImageMenu";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useBrowserDimmingModal } from "@/hooks/useBrowserDimmingModal";
@@ -130,9 +130,15 @@ export function ImageViewer({ images, position, loop, onPositionChange, onError,
     pointerHandlers.onPointerCancel(event);
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (!event.currentTarget.contains(event.target as Node)) return;
+    // By the key's place, as a Russian layout has another letter there.
+    if (event.code === "KeyC" && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      if (!event.repeat) void copyImage(image.src);
+      return;
+    }
     const step = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : null;
     if (step === null || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (!event.currentTarget.contains(event.target as Node)) return;
     event.preventDefault();
     move(step);
   };

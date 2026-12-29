@@ -6,7 +6,7 @@ Agents answer with screenshots, and bb shows each one at full width, one under t
 - **One viewer for the whole chat.** It goes through the images of all the messages, not only the one you clicked. Drag to swipe, use the arrow keys, or pick an image in the strip below. The last one leads back to the first, or turn that off in the settings.
 - **Zoom and pan.** Zoom with the wheel or a pinch, then drag from anywhere on the screen.
 - **The way back.** "Show in chat" closes the viewer and scrolls to the image's message.
-- **A right-click menu.** Copy the image, save it, show its file in Finder, or copy the file's path.
+- **A right-click menu.** Copy the image, save it, show its file in Finder, or copy the file's path. In the viewer, ⌘C or Ctrl+C copies the open image.
 
 ## Good to know
 
