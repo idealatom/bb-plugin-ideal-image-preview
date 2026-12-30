@@ -96,7 +96,7 @@ Fewer images make a smaller grid: one keeps its proportions, two and four go in 
 - Images you attach to your own messages keep bb's small thumbnails. A click opens them in this viewer.
 - Images that another plugin shows with bb's Markdown get the same thumbnails and viewer, also in its panel or page.
 - Images in tables, images that are links, and images that do not load are left to bb. So are images inside an HTML page that an agent shows in its answer.
-- Threads that are already running get the instruction for agents when their session next starts.
+- New threads get the instruction for agents right away. Claude Code threads that existed before the install get it only once their conversation is compacted, and a restart doesn't help: until then Claude Code reuses the instructions it recorded. To speed it up, run `bb thread compact <thread id>`.
 - "Show in Finder" is there on a Mac, for files on the machine where the bb server runs.
 - Images from the web and the ones you attach keep the desktop app's own right-click menu.
 
