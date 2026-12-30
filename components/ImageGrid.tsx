@@ -46,7 +46,7 @@ export function ImageGrid({ images, maxTiles, onOpen, onError }: ImageGridProps)
             aria-label={`Open image ${index + 1} of ${images.length}: ${image.alt}`}
             onClick={() => onOpen(index)}
             className={cn(
-              "relative cursor-zoom-in overflow-hidden rounded-lg border border-border bg-card outline-none transition-[filter] hover:brightness-75 focus-visible:ring-2 focus-visible:ring-ring",
+              "relative cursor-zoom-in! overflow-hidden rounded-lg border border-border bg-card outline-none transition-[filter] hover:brightness-75 focus-visible:ring-2 focus-visible:ring-ring",
               single ? "max-w-[min(100%,20rem)]" : "aspect-[4/3]",
             )}
           >
