@@ -6,19 +6,21 @@ import { ImageViewer, wrap, type ViewerImage } from "@/components/ImageViewer";
 import { file, watchChatImages, type ChatImages, type ImageGroup } from "@/lib/chat-images";
 import { GRIDS } from "@/lib/grids";
 
-const TIMELINE = '[data-timeline-row-list="top-level"]';
+/** What the viewer goes through: a chat, or all that a plugin shows in one place. */
+const placeOf = ({ mount }: ImageGroup) =>
+  mount.closest('[data-timeline-row-list="top-level"]') ?? mount.closest("[data-bb-plugin]");
 
 /**
- * Every image of the chat the group is in, in order, starting at one of the group's.
+ * Every image of the place the group is in, in order, starting at one of the group's.
  * Messages often repeat an image; it shows once, where it was opened if it was there.
  */
 function openChat(groups: readonly ImageGroup[], group: ImageGroup, index: number) {
-  const timeline = group.mount.closest(TIMELINE);
+  const place = placeOf(group);
   const opened = new Set(group.images.map((image) => file(image.src)));
   const seen = new Set<string>();
   const images: ViewerImage[] = [];
   for (const other of groups) {
-    if (other.mount.closest(TIMELINE) !== timeline) continue;
+    if (placeOf(other) !== place) continue;
     let startsGroup = true;
     for (const image of other.images) {
       const key = file(image.src);

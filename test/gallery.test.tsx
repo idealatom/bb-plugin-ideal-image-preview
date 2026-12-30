@@ -265,6 +265,24 @@ it("shows attached images in the same viewer, and leaves their thumbnails to bb"
   expect(attached.outerHTML).toBe(before);
 });
 
+it("shows the images of a plugin's Markdown, in the chat and outside of it", async () => {
+  const markdown = (...names: string[]) => `<div data-markdown-preview=""><p>${names.map((name) => image(name)).join("\n")}</p></div>`;
+  const timeline = chat(`<p>${image("reply")}</p>`);
+  timeline.firstElementChild!.insertAdjacentHTML("beforeend", `<div data-bb-plugin="any">${markdown("card")}</div>`);
+  const panel = `<div data-bb-plugin="any">${markdown("a", "b")}${markdown("c")}</div>`;
+  document.body.insertAdjacentHTML("beforeend", `${panel}<div>${markdown("file preview")}</div>`);
+  await start();
+  expect(galleries()).toEqual([["reply"], ["card"], ["a", "b"], ["c"]]);
+
+  fireEvent.click(tile("card"));
+  expect(status()).toBe("2 / 2 · card");
+  expect(within(viewer()!).getByRole("button", { name: "Show in chat" })).toBeTruthy();
+  fireEvent.keyDown(viewer()!, { key: "Escape" });
+  fireEvent.click(tile("b"));
+  expect(status()).toBe("2 / 3 · b");
+  expect(within(viewer()!).queryByRole("button", { name: "Show in chat" })).toBeNull();
+});
+
 it("drops an image that does not load from the open viewer", async () => {
   chat(`<p>${["a", "b", "c", "d", "e", "f"].map((name) => link(name)).join(" ")}</p>`);
   await start();

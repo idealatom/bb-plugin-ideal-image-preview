@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 
 export interface ViewerImage extends ChatImage {
   key: string;
-  message: ChatMessage;
+  message: ChatMessage | null;
   /** Whether the strip leaves a gap before it, where another run of images begins. */
   startsGroup: boolean;
 }
@@ -41,17 +41,22 @@ const FIT = "max-h-full max-w-full shrink-0 object-contain";
 
 export const wrap = (position: number, count: number) => ((position % count) + count) % count;
 
-/** For a message of the thread, what closes the viewer and goes there; null until bb knows where it is. */
-function useShowInChat(threadId: string, onClose: () => void) {
+/**
+ * For a message of the thread, what closes the viewer and goes there; null until bb knows where it is.
+ * Undefined for an image outside the chat.
+ */
+function useShowInChat(threadId: string | undefined, onClose: () => void) {
   const navigate = useBbNavigate();
-  const replies = experimental_useConversationOutline(threadId, "assistant").items;
-  const prompts = experimental_useConversationOutline(threadId, "user").items;
-  return ({ id }: ChatMessage) => {
-    const messageSeq = [...replies, ...prompts].find((item) => item.id === id)?.messageSeq;
+  const inChat = { enabled: threadId !== undefined };
+  const replies = experimental_useConversationOutline(threadId ?? "", "assistant", inChat).items;
+  const prompts = experimental_useConversationOutline(threadId ?? "", "user", inChat).items;
+  return (message: ChatMessage | null) => {
+    if (message === null) return undefined;
+    const messageSeq = [...replies, ...prompts].find((item) => item.id === message.id)?.messageSeq;
     if (messageSeq === undefined) return null;
     return () => {
       onClose();
-      navigate.toThread(threadId, { messageSeq });
+      navigate.toThread(message.threadId, { messageSeq });
     };
   };
 }
@@ -61,7 +66,7 @@ export function ImageViewer({ images, position, loop, onPositionChange, onError,
   const image = images[index]!;
   const many = images.length > 1;
   useBrowserDimmingModal(true);
-  const showInChat = useShowInChat(image.message.threadId, onClose);
+  const showInChat = useShowInChat(image.message?.threadId, onClose);
   const showCurrentInChat = showInChat(image.message);
 
   const content = useRef<HTMLDivElement>(null);
@@ -256,14 +261,16 @@ export function ImageViewer({ images, position, loop, onPositionChange, onError,
                 {many && `${index + 1} / ${images.length} · `}
                 {image.alt}
               </p>
-              <Button
-                variant="ghost"
-                disabled={showCurrentInChat === null}
-                onClick={() => showCurrentInChat?.()}
-                className="h-8 shrink-0 rounded-full bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"
-              >
-                Show in chat
-              </Button>
+              {showCurrentInChat !== undefined && (
+                <Button
+                  variant="ghost"
+                  disabled={showCurrentInChat === null}
+                  onClick={() => showCurrentInChat?.()}
+                  className="h-8 shrink-0 rounded-full bg-white/10 px-3 text-white hover:bg-white/20 hover:text-white"
+                >
+                  Show in chat
+                </Button>
+              )}
             </div>
             {many && (
               <div

@@ -94,6 +94,7 @@ Fewer images make a smaller grid: one keeps its proportions, two and four go in 
 
 - The viewer has the images of the messages that bb has loaded. Scroll up in a long chat to load older ones.
 - Images you attach to your own messages keep bb's small thumbnails. A click opens them in this viewer.
+- Images that another plugin shows with bb's Markdown get the same thumbnails and viewer, also in its panel or page.
 - Images in tables, images that are links, and images that do not load are left to bb. So are images inside an HTML page that an agent shows in its answer.
 - Threads that are already running get the instruction for agents when their session next starts.
 - "Show in Finder" is there on a Mac, for files on the machine where the bb server runs.

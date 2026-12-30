@@ -1,4 +1,5 @@
-// Finds the images in chat messages and makes room for a gallery next to them.
+// Finds the images in chat messages, and in the Markdown that plugins show, and makes room
+// for a gallery next to them.
 //
 // bb has no slot for drawing a message's images, so this reads the rendered
 // messages. React owns those nodes: they are never moved or removed, only hidden,
@@ -23,7 +24,8 @@ export interface ImageGroup {
   /** The element of ours to draw them in, or bb's own row of thumbnails if they are attached. */
   mount: HTMLElement;
   attached: boolean;
-  message: ChatMessage;
+  /** None in a plugin's panel or page. */
+  message: ChatMessage | null;
   images: ChatImage[];
 }
 
@@ -46,7 +48,8 @@ interface PlannedGroup {
   sources: Source[];
 }
 
-const MESSAGE = "[data-message-column] [data-markdown-preview]";
+/** bb marks what a plugin draws with its id. */
+const MESSAGE = ":is([data-message-column], [data-bb-plugin]) [data-markdown-preview]";
 const MARKDOWN_IMAGE = "img[data-markdown-image]";
 const ATTACHED_IMAGE = "[data-message-column] button.cursor-zoom-in > img";
 const MOUNT = "[data-ideal-image-preview]";
@@ -57,23 +60,23 @@ const isImage = (element: Element): element is HTMLImageElement => element.tagNa
 export const file = (src: string) => src.replace(/[?&]v=[\w-]*$/, "");
 
 /** bb links local files as file:// URLs, which a page can't load; its server can read them. */
-export function linkedImageSrc(href: string, threadId: string): string | null {
+export function linkedImageSrc(href: string, threadId: string | undefined): string | null {
   const url = URL.canParse(href) ? new URL(href) : null;
   if (url === null || !IMAGE_FILE.test(url.pathname)) return null;
   if (url.protocol === "http:" || url.protocol === "https:") return url.href;
-  if (url.protocol !== "file:" || url.hostname !== "") return null;
+  if (url.protocol !== "file:" || url.hostname !== "" || threadId === undefined) return null;
   return `/api/v1/threads/${threadId}/host-files${url.pathname}`;
 }
 
 /** The path of an image that bb reads from a file, or null for one from the web. */
 export function localPath(src: string): string | null {
-  const encoded = /^\/api\/v1\/threads\/[^/]+\/host-files\/([^?]+)/.exec(src)?.[1];
+  const encoded = /^\/api\/v1\/(?:threads\/[^/]+\/host-files|hosts\/[^/]+\/files)\/([^?]+)/.exec(src)?.[1];
   if (encoded === undefined) return null;
   const path = decodeURIComponent(encoded);
   return /^[A-Za-z]:\//.test(path) ? path : `/${path}`;
 }
 
-function toChatImage(element: HTMLElement, threadId: string): ChatImage | null {
+function toChatImage(element: HTMLElement, threadId: string | undefined): ChatImage | null {
   if (isImage(element)) {
     const src = element.getAttribute("src");
     if (!src) return null;
@@ -86,7 +89,7 @@ function toChatImage(element: HTMLElement, threadId: string): ChatImage | null {
 }
 
 /** The images a block shows, except where moving one would lose its table cell or link. */
-function sourcesIn(block: Element, threadId: string, rejected: ReadonlySet<string>): Source[] {
+function sourcesIn(block: Element, threadId: string | undefined, rejected: ReadonlySet<string>): Source[] {
   const sources: Source[] = [];
   for (const element of block.querySelectorAll<HTMLElement>(`${MARKDOWN_IMAGE}, a[href]`)) {
     const pluginRoot = element.closest("[data-bb-plugin]");
@@ -120,7 +123,7 @@ function toChatMessage(element: Element): ChatMessage | null {
 /** One gallery per run of images: neighbours with no text between them share one. */
 function planMessage(
   content: Element,
-  threadId: string,
+  threadId: string | undefined,
   rejected: ReadonlySet<string>,
   hide: Set<HTMLElement>,
 ): PlannedGroup[] {
@@ -179,7 +182,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     mount.dataset.idealImagePreview = "";
     return mount;
   };
-  const toGroup = (mount: HTMLElement, attached: boolean, message: ChatMessage, images: ChatImage[]): ImageGroup => {
+  const toGroup = (mount: HTMLElement, attached: boolean, message: ChatMessage | null, images: ChatImage[]): ImageGroup => {
     if (!ids.has(mount)) ids.set(mount, nextId++);
     return { id: ids.get(mount)!, mount, attached, message, images };
   };
@@ -191,7 +194,6 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     const groups: ImageGroup[] = [];
     for (const element of document.querySelectorAll<HTMLElement>(`${MESSAGE}, ${ATTACHED_IMAGE}`)) {
       const message = toChatMessage(element);
-      if (message === null) continue;
       if (isImage(element)) {
         const image = { src: element.getAttribute("src") ?? "", alt: element.alt };
         // Our own thumbnails look the same, but are in the message's text.
@@ -202,7 +204,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
         else groups.push(toGroup(row, true, message, [image]));
         continue;
       }
-      for (const { owner, place, sources } of planMessage(element, message.threadId, rejected, nextHidden)) {
+      for (const { owner, place, sources } of planMessage(element, message?.threadId, rejected, nextHidden)) {
         const mount = mounts.get(owner) ?? createMount();
         nextMounts.set(owner, mount);
         place(mount);
