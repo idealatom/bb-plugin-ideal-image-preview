@@ -8,6 +8,10 @@ export const rpcContract = defineRpcContract({
   showInFinder: { input: z.object({ path: z.string().startsWith("/") }).strict(), output: z.null() },
 });
 
+// Agents like to lay images out in a table or an HTML page, where the gallery can't reach them.
+const INSTRUCTIONS =
+  "To show the user screenshots or other images, put them in your reply as plain Markdown images, one after another: `![what it shows](/absolute/path.png)`. The chat places neighbouring images side by side and opens them full size on a click. It can't do that for images in a table or in an inline-vis page, so don't use those just to lay images out.";
+
 // The gallery itself works in the app (app.tsx).
 export default function plugin(bb: BbPluginApi) {
   bb.settings.define({
@@ -31,6 +35,7 @@ export default function plugin(bb: BbPluginApi) {
       default: true,
     },
   });
+  bb.agents.contributeInstructions(() => INSTRUCTIONS);
   bb.rpc.register(rpcContract, {
     async showInFinder({ path }) {
       await promisify(execFile)("open", ["-R", path]);

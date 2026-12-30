@@ -42,6 +42,8 @@ Images with no text between them share one grid. It shows up to four, or more if
 
 ![A bb chat with a grid of four thumbnails. The last one is dimmed and says +2](screenshots/chat.png)
 
+The plugin also tells agents to show images this way. On their own they often lay images out in a table or an HTML page, where this viewer can't open them.
+
 ### One viewer for the whole chat
 
 Click a thumbnail. The viewer goes through the images of all the messages, not only this one, and the ones you attached are there too. An image that several messages repeat shows once. The strip below takes you to any of them. "Show in chat" closes the viewer and scrolls to the image's message.
@@ -92,7 +94,8 @@ Fewer images make a smaller grid: one keeps its proportions, two and four go in 
 
 - The viewer has the images of the messages that bb has loaded. Scroll up in a long chat to load older ones.
 - Images you attach to your own messages keep bb's small thumbnails. A click opens them in this viewer.
-- Images in tables, images that are links, and images that do not load are left to bb.
+- Images in tables, images that are links, and images that do not load are left to bb. So are images inside an HTML page that an agent shows in its answer.
+- Threads that are already running get the instruction for agents when their session next starts.
 - "Show in Finder" is there on a Mac, for files on the machine where the bb server runs.
 - Images from the web and the ones you attach keep the desktop app's own right-click menu.
 
