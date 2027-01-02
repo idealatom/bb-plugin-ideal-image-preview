@@ -151,16 +151,31 @@ it("follows a streaming message and cleans up after itself", async () => {
   expect(timeline.innerHTML).toBe(before);
 });
 
+const storageRow = (path: string) =>
+  `<li><span><svg data-icon="Code"></svg></span><span><button title="Open ${path}">file</button></span></li>`;
+
+it("updates grid row breaks when a storage folder collapses", async () => {
+  const panel = document.createElement("div");
+  panel.dataset.bbPlugin = "bb--core";
+  panel.innerHTML = `<section data-info-section><h3><button><span>Thread storage</span></button></h3>
+    <ul>${["Attachments/a.png", "Attachments/b.png", "c.png"].map(storageRow).join("")}</ul></section>`;
+  document.body.append(panel);
+  await start();
+  const starts = () => [...panel.querySelectorAll("img")].map((img) => img.hasAttribute("data-ideal-storage-start"));
+  expect(starts()).toEqual([true, false, true]);
+  for (const item of panel.querySelectorAll("li:not(:last-child)")) item.remove();
+  await settle();
+  expect(starts()).toEqual([false]);
+});
+
 it("previews only Thread storage image rows and keeps bb's file button", async () => {
   const panel = document.createElement("div");
   panel.dataset.bbPlugin = "bb--core";
-  const row = (path: string) =>
-    `<li><span><svg data-icon="Code"></svg></span><span><button title="Open ${path}">file</button></span></li>`;
   panel.innerHTML = `
     <section data-info-section><h3><button><span>Thread storage</span></button></h3>
-      <ul>${row("Attachments/a #1.PNG")}${row("note.txt")}${row("../other.png")}</ul>
+      <ul>${storageRow("Attachments/a #1.PNG")}${storageRow("note.txt")}${storageRow("../other.png")}</ul>
     </section>
-    <section data-info-section><h3><button><span>Files</span></button></h3><ul>${row("other.png")}</ul></section>`;
+    <section data-info-section><h3><button><span>Files</span></button></h3><ul>${storageRow("other.png")}</ul></section>`;
   document.body.append(panel);
   const before = panel.innerHTML;
   const button = panel.querySelector("li button")!;
@@ -173,7 +188,7 @@ it("previews only Thread storage image rows and keeps bb's file button", async (
   expect(galleries()).toEqual([]);
 
   const list = panel.querySelector("ul")!;
-  list.insertAdjacentHTML("beforeend", row("chart.webp"));
+  list.insertAdjacentHTML("beforeend", storageRow("chart.webp"));
   await settle();
   expect(panel.querySelectorAll("img")).toHaveLength(2);
   const last = list.lastElementChild!;

@@ -6,6 +6,51 @@ import { ImageViewer, wrap, type ViewerImage } from "@/components/ImageViewer";
 import { file, watchChatImages, type ChatImages, type ImageGroup } from "@/lib/chat-images";
 import { GRIDS } from "@/lib/grids";
 
+const storageList = "[data-info-section] ul:has(img[data-ideal-storage-preview]:not([hidden]))";
+const storageTile = "[data-info-section] li:has(img[data-ideal-storage-preview]:not([hidden]))";
+const storageStyles = `
+  ${storageList} {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 108px), 1fr));
+    column-gap: 8px;
+  }
+  :where(${storageList}) > li { grid-column: 1 / -1; }
+  ${storageTile} {
+    grid-column: auto;
+    flex-direction: column;
+    height: auto;
+    gap: 2px;
+    margin: 4px 0;
+    padding: 0 !important;
+  }
+  ${storageTile}:has(img[data-ideal-storage-start]) { grid-column-start: 1; }
+  ${storageTile} > span[aria-hidden], ${storageTile} img + svg { display: none; }
+  ${storageTile} > span:has(> img) {
+    position: relative;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    border-radius: 6px;
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--border);
+  }
+  ${storageTile} img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: inherit;
+  }
+  ${storageTile} > span:last-child { width: 100%; justify-content: center; padding: 0; }
+  ${storageTile} button[aria-label="Open file in tab"] {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: var(--card);
+  }
+`;
+
 /** What the viewer goes through: a chat, or all that a plugin shows in one place. */
 const placeOf = ({ mount }: ImageGroup) =>
   mount.closest('[data-timeline-row-list="top-level"]') ?? mount.closest("[data-bb-plugin]");
@@ -85,19 +130,7 @@ function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
 
   return (
     <>
-      <style>{`
-        [data-info-section] li:has(> span > img[data-ideal-storage-preview]:not([hidden])) { min-height: 64px; }
-        [data-info-section] span:has(> img[data-ideal-storage-preview]:not([hidden])) { width: 80px; height: 56px; }
-        img[data-ideal-storage-preview] {
-          width: 100%;
-          height: 100%;
-          object-fit: contain;
-          border-radius: 5px;
-          background: var(--card);
-          box-shadow: 0 0 0 1px var(--border);
-        }
-        img[data-ideal-storage-preview]:not([hidden]) + svg { display: none; }
-      `}</style>
+      <style>{storageStyles}</style>
       {groups.filter((group) => !group.attached).map((group) =>
         createPortal(
           <ImageGrid

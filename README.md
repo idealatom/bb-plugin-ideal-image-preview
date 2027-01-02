@@ -44,11 +44,11 @@ Images with no text between them share one grid. It shows up to four, or more if
 
 The plugin also tells agents to show images this way. On their own they often lay images out in a table or an HTML page, where this viewer can't open them.
 
-### Thumbnails in Thread storage
+### Image grid in Thread storage
 
-Open **Info → Thread storage** to see each image beside its filename. Expand **Attachments** to see the images you sent. Click a row to open the file in bb's preview tab.
+Open **Info → Thread storage** to browse images in a grid. Widen the panel to fit more images per row. Expand **Attachments** to see the images you sent. Click a thumbnail to open the file in bb's preview tab.
 
-<img src="screenshots/storage.jpg" alt="Thread storage with previews beside three filenames" width="480">
+<img src="screenshots/storage.jpg" alt="Eight images in Thread storage with filenames below each thumbnail" width="480">
 
 ### One viewer for the whole chat
 

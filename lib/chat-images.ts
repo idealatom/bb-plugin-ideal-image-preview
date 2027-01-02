@@ -175,6 +175,7 @@ function syncStoragePreviews(threadId: string | null) {
   if (threadId !== null) {
     for (const section of document.querySelectorAll('[data-bb-plugin="bb--core"] [data-info-section]')) {
       if (section.querySelector("h3 button span")?.textContent !== "Thread storage") continue;
+      let previousFolder = "";
       for (const button of section.querySelectorAll<HTMLButtonElement>('button[title^="Open "]')) {
         const path = button.title.slice("Open ".length);
         if (!IMAGE_FILE.test(path)) continue;
@@ -184,18 +185,24 @@ function syncStoragePreviews(threadId: string | null) {
         if (!icon) continue;
         const src = `/api/v1/threads/${threadId}/thread-storage/files/${parts.map(encodeURIComponent).join("/")}`;
         const previous = icon.previousElementSibling;
+        let preview: HTMLImageElement;
         if (previous instanceof HTMLImageElement && previous.getAttribute("src") === src) {
-          stale.delete(previous);
-          continue;
+          preview = previous;
+          stale.delete(preview);
+        } else {
+          preview = new Image();
+          preview.dataset.idealStoragePreview = "";
+          preview.alt = "";
+          preview.loading = "lazy";
+          preview.draggable = false;
+          preview.onerror = () => { preview.hidden = true; };
+          preview.src = src;
+          icon.before(preview);
         }
-        const preview = new Image(80, 56);
-        preview.dataset.idealStoragePreview = "";
-        preview.alt = "";
-        preview.loading = "lazy";
-        preview.draggable = false;
-        preview.onerror = () => { preview.hidden = true; };
-        preview.src = src;
-        icon.before(preview);
+        // bb flattens the tree into one list. Don't mix folders on a grid row.
+        const folder = path.slice(0, path.lastIndexOf("/") + 1);
+        preview.toggleAttribute("data-ideal-storage-start", folder !== previousFolder);
+        previousFolder = folder;
       }
     }
   }

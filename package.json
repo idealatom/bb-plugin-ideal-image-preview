@@ -18,7 +18,7 @@
   },
   "bb": {
     "name": "Ideal Image Preview",
-    "description": "See thumbnails in chat and Thread storage. Swipe through chat images and zoom in with the full-window viewer.",
+    "description": "Browse thumbnail grids in chat and Thread storage. Swipe through chat images and zoom in with the full-window viewer.",
     "branding": {
       "icon": "./icon.svg"
     },

@@ -2,7 +2,7 @@ Agents answer with screenshots, and bb shows each one at full width, one under t
 
 ## What you get
 
-- **Thumbnails in Thread storage.** Open the Info panel to see images beside their filenames, including those in Attachments. Click a row to open the file in a bb tab.
+- **Image grid in Thread storage.** Open the Info panel to browse images, including those in Attachments. The grid fits the panel width. Click a thumbnail to open the file in a bb tab.
 - **Thumbnails in the chat.** Images with no text between them share one grid. It holds 4, 6, 9 or all of them, as you choose in the settings, and every thumbnail shows its whole image. A link to an image file gets a thumbnail too, and the link stays.
 - **Agents that play along.** The plugin tells them to put images right in the reply, not in a table or an HTML page, where this viewer can't open them.
 - **One viewer for the whole chat.** It goes through the images of all the messages, yours and the agent's, not only the one you clicked. Drag to swipe, use the arrow keys, or pick an image in the strip below. The last one leads back to the first, or turn that off in the settings.
