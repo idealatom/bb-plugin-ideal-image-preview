@@ -168,7 +168,41 @@ function planMessage(
   return groups;
 }
 
-export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatImages {
+// bb's Thread storage rows have no renderer slot. The Open button carries the
+// full storage-relative path, even in search results. Keep bb's button and icon.
+function syncStoragePreviews(threadId: string | null) {
+  const stale = new Set(document.querySelectorAll<HTMLImageElement>("img[data-ideal-storage-preview]"));
+  if (threadId !== null) {
+    for (const section of document.querySelectorAll('[data-bb-plugin="bb--core"] [data-info-section]')) {
+      if (section.querySelector("h3 button span")?.textContent !== "Thread storage") continue;
+      for (const button of section.querySelectorAll<HTMLButtonElement>('button[title^="Open "]')) {
+        const path = button.title.slice("Open ".length);
+        if (!IMAGE_FILE.test(path)) continue;
+        const parts = path.split("/");
+        if (parts.some((part) => !part || part === "." || part === "..")) continue;
+        const icon = button.closest("li")?.querySelector(":scope > span > svg[data-icon]");
+        if (!icon) continue;
+        const src = `/api/v1/threads/${threadId}/thread-storage/files/${parts.map(encodeURIComponent).join("/")}`;
+        const previous = icon.previousElementSibling;
+        if (previous instanceof HTMLImageElement && previous.getAttribute("src") === src) {
+          stale.delete(previous);
+          continue;
+        }
+        const preview = new Image(80, 56);
+        preview.dataset.idealStoragePreview = "";
+        preview.alt = "";
+        preview.loading = "lazy";
+        preview.draggable = false;
+        preview.onerror = () => { preview.hidden = true; };
+        preview.src = src;
+        icon.before(preview);
+      }
+    }
+  }
+  for (const preview of stale) preview.remove();
+}
+
+export function watchChatImages(onChange: (groups: ImageGroup[]) => void, threadId: string | null): ChatImages {
   const rejected = new Set<string>();
   const ids = new WeakMap<HTMLElement, number>();
   let mounts = new Map<HTMLElement, HTMLElement>();
@@ -189,6 +223,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
 
   const scan = () => {
     frame = null;
+    syncStoragePreviews(threadId);
     const nextHidden = new Set<HTMLElement>();
     const nextMounts: typeof mounts = new Map();
     const groups: ImageGroup[] = [];
@@ -231,7 +266,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["src", "href", "width", "height"],
+    attributeFilter: ["src", "href", "width", "height", "title"],
   });
   schedule();
 
@@ -243,6 +278,7 @@ export function watchChatImages(onChange: (groups: ImageGroup[]) => void): ChatI
     dispose() {
       observer.disconnect();
       if (frame !== null) cancelAnimationFrame(frame);
+      syncStoragePreviews(null);
       for (const mount of mounts.values()) mount.remove();
       for (const element of hidden) element.hidden = false;
     },

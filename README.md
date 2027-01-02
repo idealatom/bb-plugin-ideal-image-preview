@@ -44,6 +44,12 @@ Images with no text between them share one grid. It shows up to four, or more if
 
 The plugin also tells agents to show images this way. On their own they often lay images out in a table or an HTML page, where this viewer can't open them.
 
+### Thumbnails in Thread storage
+
+Open **Info → Thread storage** to see each image beside its filename. Expand **Attachments** to see the images you sent. Click a row to open the file in bb's preview tab.
+
+<img src="screenshots/storage.jpg" alt="Thread storage with previews beside three filenames" width="480">
+
 ### One viewer for the whole chat
 
 Click a thumbnail. The viewer goes through the images of all the messages, not only this one, and the ones you attached are there too. An image that several messages repeat shows once. The strip below takes you to any of them. "Show in chat" closes the viewer and scrolls to the image's message.

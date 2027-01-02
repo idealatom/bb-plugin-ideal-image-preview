@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useSettings } from "@get-bb/plugin-sdk/app";
+import { useBbContext, useSettings } from "@get-bb/plugin-sdk/app";
 import { ImageGrid } from "@/components/ImageGrid";
 import { ImageViewer, wrap, type ViewerImage } from "@/components/ImageViewer";
 import { file, watchChatImages, type ChatImages, type ImageGroup } from "@/lib/chat-images";
@@ -42,16 +42,17 @@ export function ChatGallery() {
 }
 
 function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
+  const { threadId } = useBbContext();
   const [groups, setGroups] = useState<ImageGroup[]>([]);
   // What was in the chat when the viewer opened, so new messages don't shift it.
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; position: number } | null>(null);
   const chat = useRef<ChatImages | null>(null);
 
   useEffect(() => {
-    const images = watchChatImages(setGroups);
+    const images = watchChatImages(setGroups, threadId);
     chat.current = images;
     return images.dispose;
-  }, []);
+  }, [threadId]);
 
   // A click on bb's thumbnail of an attached image opens this viewer, not bb's own.
   useEffect(() => {
@@ -84,6 +85,19 @@ function Gallery({ loop, maxTiles }: { loop: boolean; maxTiles: number }) {
 
   return (
     <>
+      <style>{`
+        [data-info-section] li:has(> span > img[data-ideal-storage-preview]:not([hidden])) { min-height: 64px; }
+        [data-info-section] span:has(> img[data-ideal-storage-preview]:not([hidden])) { width: 80px; height: 56px; }
+        img[data-ideal-storage-preview] {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          border-radius: 5px;
+          background: var(--card);
+          box-shadow: 0 0 0 1px var(--border);
+        }
+        img[data-ideal-storage-preview]:not([hidden]) + svg { display: none; }
+      `}</style>
       {groups.filter((group) => !group.attached).map((group) =>
         createPortal(
           <ImageGrid

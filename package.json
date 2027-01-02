@@ -18,7 +18,7 @@
   },
   "bb": {
     "name": "Ideal Image Preview",
-    "description": "Flip through a chat's images without scrolling: thumbnails in the messages, and a full-window viewer with swiping and zoom.",
+    "description": "See thumbnails in chat and Thread storage. Swipe through chat images and zoom in with the full-window viewer.",
     "branding": {
       "icon": "./icon.svg"
     },
@@ -32,7 +32,8 @@
       "./screenshots/chat.png",
       "./screenshots/swipe.png",
       "./screenshots/zoom.png",
-      "./screenshots/menu.png"
+      "./screenshots/menu.png",
+      "./screenshots/storage.jpg"
     ]
   },
   "dependencies": {

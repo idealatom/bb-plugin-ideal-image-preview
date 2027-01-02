@@ -42,6 +42,7 @@ let slot: ReturnType<typeof renderSlot>;
 
 async function start(settings: { loop?: boolean; grid?: string } = {}) {
   slot = renderSlot(app.appOverlays[0]!, {}, {
+    context: { threadId: "thr_one" },
     settings: { loop: false, grid: "2x2", ...settings },
     conversationOutlines: {
       thr_one: {
@@ -148,6 +149,41 @@ it("follows a streaming message and cleans up after itself", async () => {
   await settle();
   slot.lifecycle.unmount();
   expect(timeline.innerHTML).toBe(before);
+});
+
+it("previews only Thread storage image rows and keeps bb's file button", async () => {
+  const panel = document.createElement("div");
+  panel.dataset.bbPlugin = "bb--core";
+  const row = (path: string) =>
+    `<li><span><svg data-icon="Code"></svg></span><span><button title="Open ${path}">file</button></span></li>`;
+  panel.innerHTML = `
+    <section data-info-section><h3><button><span>Thread storage</span></button></h3>
+      <ul>${row("Attachments/a #1.PNG")}${row("note.txt")}${row("../other.png")}</ul>
+    </section>
+    <section data-info-section><h3><button><span>Files</span></button></h3><ul>${row("other.png")}</ul></section>`;
+  document.body.append(panel);
+  const before = panel.innerHTML;
+  const button = panel.querySelector("li button")!;
+  await start();
+  expect(panel.querySelectorAll("img")).toHaveLength(1);
+  expect(panel.querySelector("img")!.getAttribute("src")).toBe(
+    "/api/v1/threads/thr_one/thread-storage/files/Attachments/a%20%231.PNG",
+  );
+  expect(panel.querySelector("li button")).toBe(button);
+  expect(galleries()).toEqual([]);
+
+  const list = panel.querySelector("ul")!;
+  list.insertAdjacentHTML("beforeend", row("chart.webp"));
+  await settle();
+  expect(panel.querySelectorAll("img")).toHaveLength(2);
+  const last = list.lastElementChild!;
+  const preview = last.querySelector("img")!;
+  fireEvent.error(preview);
+  expect(preview.hidden).toBe(true);
+  last.remove();
+  await settle();
+  slot.lifecycle.unmount();
+  expect(panel.innerHTML).toBe(before);
 });
 
 it("shows four tiles and how many more there are", async () => {
